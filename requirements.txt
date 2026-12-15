@@ -1,5 +1,5 @@
 # Twitter API
-tweepy>=4.14.0
+tweepy>=4.17.0
 
 # Discord API (using requests for simple API calls)
 requests>=2.31.0
