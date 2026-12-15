@@ -40,7 +40,7 @@ class DiscordFetcher:
         params = {"limit": min(limit, 100)}
 
         try:
-            response = requests.get(url, headers=self.headers, params=params)
+            response = requests.get(url, headers=self.headers, params=params, timeout=15)
             response.raise_for_status()
             return response.json()
         except requests.RequestException as e:
@@ -280,16 +280,17 @@ class DiscordFetcher:
 
         return picks
 
-    def _load_posted_picks(self) -> set:
-        """Load the set of already posted pick IDs"""
+    def _load_posted_picks(self) -> List[str]:
+        """Load posted pick IDs in their saved order."""
         try:
             if os.path.exists(POSTED_PICKS_FILE):
                 with open(POSTED_PICKS_FILE, "r") as f:
                     data = json.load(f)
-                    return set(data.get("posted_ids", []))
+                    ids = data if isinstance(data, list) else data.get("posted_ids", [])
+                    return list(dict.fromkeys(ids))
         except (json.JSONDecodeError, IOError) as e:
             print(f"Error loading posted picks: {e}")
-        return set()
+        return []
 
     def mark_as_posted(self, pick_id: str) -> None:
         """
@@ -298,7 +299,7 @@ class DiscordFetcher:
         Args:
             pick_id: Discord message ID of the pick
         """
-        posted_ids = list(self._load_posted_picks())
+        posted_ids = [posted_id for posted_id in self._load_posted_picks() if posted_id != pick_id]
         posted_ids.append(pick_id)
 
         # Keep only last 100 IDs to prevent file from growing too large
