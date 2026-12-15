@@ -25,9 +25,16 @@ class SusSweatShopBot:
         self.discord = DiscordFetcher()
         self.ai_writer = AIWriter()
         self.image_fetcher = ImageFetcher()
-        self.twitter = TwitterPoster()
+        # Created on first use so dry runs work without Twitter credentials
+        self._twitter = None
         self.recap = RecapGenerator()
         self.daily_summary = DailySummaryGenerator()
+
+    @property
+    def twitter(self) -> TwitterPoster:
+        if self._twitter is None:
+            self._twitter = TwitterPoster()
+        return self._twitter
 
     def run(self, max_posts: int = 2, dry_run: bool = False) -> int:
         """

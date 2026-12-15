@@ -20,7 +20,7 @@ A feature-rich Discord automation bot for sports betting communities. Increases 
 
 ## Tech Stack
 
-- Node.js 20+
+- Node.js 22+
 - TypeScript 6
 - discord.js v14
 - SQLite (better-sqlite3)
@@ -389,8 +389,8 @@ discord-bot/
 
 ```bash
 # On your VPS (Ubuntu/Debian)
-# Install Node.js 20+
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+# Install Node.js 22+
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt-get install -y nodejs
 
 # Clone your repo
@@ -413,7 +413,7 @@ pm2 startup
 ### Option 2: Railway/Render
 
 1. Push to GitHub
-2. Connect to Railway/Render (this repo's `discord-bot/railway.toml` and `nixpacks.toml` build with Node 20 and run `npm start`)
+2. Connect to Railway/Render (this repo's `discord-bot/railway.toml` and `nixpacks.toml` build with Node 22 and run `npm start`)
 3. Set environment variables, including `WHOP_WEBHOOK_SECRET` (the Whop webhook is disabled without it)
 4. Attach a persistent volume for the SQLite database. The default path is `./data/bot.db` (`/app/data` in the container); set `DATABASE_PATH` if the volume is mounted elsewhere. Without a volume, settings, bets and subscriptions are lost on every redeploy.
 5. Deploy
@@ -421,7 +421,7 @@ pm2 startup
 ### Option 3: Docker
 
 ```dockerfile
-FROM node:20-alpine
+FROM node:22-alpine
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --only=production
