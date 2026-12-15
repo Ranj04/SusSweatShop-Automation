@@ -3,6 +3,9 @@ import { config } from '../config';
 import { logger } from '../utils/logger';
 import { BetStats, BetBreakdown } from '../database/repositories/bets';
 
+// gemini-1.5-flash has been retired by Google; calls to it fail.
+const GEMINI_MODEL = 'gemini-2.5-flash';
+
 let genAI: GoogleGenerativeAI | null = null;
 
 function getClient(): GoogleGenerativeAI | null {
@@ -37,7 +40,7 @@ export async function generateRecapSummary(data: RecapData): Promise<string> {
   }
 
   try {
-    const model = client.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const model = client.getGenerativeModel({ model: GEMINI_MODEL });
 
     const prompt = buildRecapPrompt(data);
 
@@ -134,7 +137,7 @@ export async function generateTweetFromSlip(
   }
 
   try {
-    const model = client.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const model = client.getGenerativeModel({ model: GEMINI_MODEL });
 
     const prompt = `Write a short, casual sports betting tweet about this pick:
 
@@ -199,7 +202,7 @@ export async function generateBigWinMessage(
   }
 
   try {
-    const model = client.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const model = client.getGenerativeModel({ model: GEMINI_MODEL });
 
     const prompt = `Generate a short, excited Discord message (1-2 sentences) celebrating a big winning day in sports betting.
 
