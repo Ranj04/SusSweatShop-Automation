@@ -9,7 +9,7 @@ from typing import Optional
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import google.generativeai as genai
+from google import genai
 from src.props_fetcher import PropsFetcher
 from src.discord_fetcher import DiscordFetcher
 from src.twitter_poster import TwitterPoster
@@ -20,8 +20,8 @@ class DailySummaryGenerator:
     """Generates daily summaries for Twitter posting at 10 PM"""
 
     def __init__(self):
-        genai.configure(api_key=GEMINI_API_KEY)
-        self.model = genai.GenerativeModel('gemini-1.5-flash')
+        self.client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+        self.model = 'gemini-2.5-flash'
         self.props_fetcher = PropsFetcher()
         self.discord_fetcher = DiscordFetcher()
 
@@ -147,7 +147,7 @@ Bad examples (avoid):
 """
 
         try:
-            response = self.model.generate_content(prompt)
+            response = self.client.models.generate_content(model=self.model, contents=prompt)
             tweet = response.text.strip()
 
             # Clean up any unwanted elements

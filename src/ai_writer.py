@@ -2,7 +2,7 @@
 AI Writer - Generates tweet content using Google Gemini API
 Supports vision analysis of betting slip screenshots
 """
-import google.generativeai as genai
+from google import genai
 import os
 import random
 import re
@@ -65,8 +65,8 @@ class AIWriter:
     """Generates tweet content using Gemini AI with vision support"""
 
     def __init__(self):
-        genai.configure(api_key=GEMINI_API_KEY)
-        self.model = genai.GenerativeModel('gemini-1.5-flash')
+        self.client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+        self.model = 'gemini-2.5-flash'
 
     def analyze_slip_image(self, image_path: str) -> dict:
         """
@@ -83,7 +83,10 @@ class AIWriter:
             image = Image.open(image_path)
 
             # Send to Gemini for analysis
-            response = self.model.generate_content([SLIP_ANALYSIS_PROMPT, image])
+            response = self.client.models.generate_content(
+                model=self.model,
+                contents=[SLIP_ANALYSIS_PROMPT, image],
+            )
             result = response.text.strip()
 
             # Parse the response
@@ -154,7 +157,7 @@ class AIWriter:
         prompt = TWEET_FROM_SLIP_PROMPT.format(slip_info=slip_summary)
 
         try:
-            response = self.model.generate_content(prompt)
+            response = self.client.models.generate_content(model=self.model, contents=prompt)
             result = response.text.strip()
 
             # Clean up any hashtags or links that slipped through
@@ -233,7 +236,7 @@ class AIWriter:
         prompt = GEMINI_PROMPT_TEMPLATE.format(pick=clean_pick)
 
         try:
-            response = self.model.generate_content(prompt)
+            response = self.client.models.generate_content(model=self.model, contents=prompt)
             result = response.text.strip()
 
             if len(result) < 20:
