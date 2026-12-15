@@ -20,7 +20,7 @@ A feature-rich Discord automation bot for sports betting communities. Increases 
 
 ## Tech Stack
 
-- Node.js 20+
+- Node.js 20.19+
 - TypeScript 6
 - discord.js v14
 - SQLite (better-sqlite3)
