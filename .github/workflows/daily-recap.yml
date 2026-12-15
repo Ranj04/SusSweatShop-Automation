@@ -1,18 +1,9 @@
-name: Daily Recap Tweet
+name: Preview Daily Recap Tweet (dry run)
 
+# Twitter posting is owned by the Discord bot (discord-bot/). This job no
+# longer runs on a schedule and never posts: it only previews the recap.
 on:
-  schedule:
-    # 10:00 PM PST (06:00 UTC next day)
-    - cron: '0 6 * * *'
-
-  # Allow manual trigger
   workflow_dispatch:
-    inputs:
-      dry_run:
-        description: 'Dry run (no actual posting)'
-        required: false
-        default: 'false'
-        type: boolean
 
 jobs:
   daily-recap:
@@ -40,23 +31,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run recap bot
+      - name: Preview recap (dry run, never posts)
+        # No Twitter credentials are passed, so this job cannot post.
         env:
-          TWITTER_API_KEY: ${{ secrets.TWITTER_API_KEY }}
-          TWITTER_API_SECRET: ${{ secrets.TWITTER_API_SECRET }}
-          TWITTER_ACCESS_TOKEN: ${{ secrets.TWITTER_ACCESS_TOKEN }}
-          TWITTER_ACCESS_TOKEN_SECRET: ${{ secrets.TWITTER_ACCESS_TOKEN_SECRET }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
-        run: |
-          DRY_RUN="${{ github.event.inputs.dry_run }}"
-
-          if [ "$DRY_RUN" = "true" ]; then
-            python -m src.main --recap --dry-run
-          else
-            python -m src.main --recap
-          fi
+        run: python -m src.main --recap --dry-run
 
       - name: Upload recap data
         uses: actions/upload-artifact@v4

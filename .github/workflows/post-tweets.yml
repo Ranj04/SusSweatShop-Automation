@@ -1,28 +1,15 @@
-name: Post Picks to Twitter
+name: Preview Picks Tweets (dry run)
 
+# Twitter posting is owned by the Discord bot (discord-bot/), which tweets
+# picks as they are posted in Discord. This job no longer runs on a schedule
+# and never posts: it only previews what the Python poster would tweet.
 on:
-  schedule:
-    # 8:30 AM PST (16:30 UTC)
-    - cron: '30 16 * * *'
-    # 11:00 AM PST (19:00 UTC)
-    - cron: '0 19 * * *'
-    # 2:00 PM PST (22:00 UTC)
-    - cron: '0 22 * * *'
-    # 4:00 PM PST (00:00 UTC next day)
-    - cron: '0 0 * * *'
-
-  # Allow manual trigger
   workflow_dispatch:
     inputs:
       max_posts:
-        description: 'Maximum posts to make'
+        description: 'Maximum picks to preview'
         required: false
         default: '2'
-      dry_run:
-        description: 'Dry run (no actual posting)'
-        required: false
-        default: 'false'
-        type: boolean
 
 jobs:
   post-tweets:
@@ -70,23 +57,13 @@ jobs:
             echo "max_posts=1" >> $GITHUB_OUTPUT
           fi
 
-      - name: Run bot
+      - name: Preview tweets (dry run, never posts)
+        # No Twitter credentials are passed, so this job cannot post.
         env:
-          TWITTER_API_KEY: ${{ secrets.TWITTER_API_KEY }}
-          TWITTER_API_SECRET: ${{ secrets.TWITTER_API_SECRET }}
-          TWITTER_ACCESS_TOKEN: ${{ secrets.TWITTER_ACCESS_TOKEN }}
-          TWITTER_ACCESS_TOKEN_SECRET: ${{ secrets.TWITTER_ACCESS_TOKEN_SECRET }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: |
-          MAX_POSTS="${{ github.event.inputs.max_posts || steps.config.outputs.max_posts }}"
-          DRY_RUN="${{ github.event.inputs.dry_run }}"
-
-          if [ "$DRY_RUN" = "true" ]; then
-            python -m src.main --max-posts $MAX_POSTS --dry-run
-          else
-            python -m src.main --max-posts $MAX_POSTS
-          fi
+          MAX_POSTS: ${{ github.event.inputs.max_posts || steps.config.outputs.max_posts }}
+        run: python -m src.main --max-posts "$MAX_POSTS" --dry-run
 
       - name: Upload posted picks record
         uses: actions/upload-artifact@v4
