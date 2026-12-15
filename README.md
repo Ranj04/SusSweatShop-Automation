@@ -1,19 +1,35 @@
-# SUSSWEATSHOP Twitter Automation Bot
+# SUSSWEATSHOP Automation
 
-Automatically posts sports betting picks from Discord to Twitter with AI-generated analysis.
+This repo has two parts:
 
-## Features
+1. **Discord bot** (`discord-bot/`, TypeScript): runs the SUSSWEATSHOP Discord server (onboarding, prompts, polls, sweat threads, leaderboards, bet tracking and recaps, Whop Premium roles) and **is the only thing that posts to Twitter**. When a message with both a link and an image is posted in the free picks channel, it tweets it. It is deployed on Railway. See [`discord-bot/README.md`](discord-bot/README.md).
+2. **Python poster** (`src/`, `config/`): fetches picks from a Discord channel, writes tweet text with Google Gemini, and can post to Twitter. Its GitHub Actions workflows no longer run on a schedule and no longer post: they are manual **dry runs** that preview what it would tweet.
 
-- Fetches picks from Discord channel automatically
-- Generates professional analysis using Google Gemini AI (free tier)
+## Python poster features
+
+- Fetches picks from a Discord channel
+- Reads betting slip screenshots and writes tweet text with Google Gemini (`gemini-2.5-flash`, via the `google-genai` SDK), with built-in fallback text when Gemini is unavailable
 - Attaches relevant player/team images
-- Posts to Twitter on schedule (9 AM, 12 PM, 5 PM EST)
-- Prevents duplicate posts
-- Runs entirely on GitHub Actions (free)
+- Daily recap (`--recap`) and end-of-day summary (`--daily-summary`) modes
+- Skips picks it has already posted (the last 100 IDs, kept in order in `posted_picks.json`)
 
-## Quick Setup
+## GitHub Actions
 
-### 1. Get Your API Keys
+| Workflow | Trigger | What it does |
+|----------|---------|--------------|
+| `ci.yml` | push to `main`, pull requests | Discord bot: lint, build, test. Python: install, compile, unit tests |
+| `post-tweets.yml` | manual only | `python -m src.main --max-posts N --dry-run` (preview, never posts) |
+| `daily-recap.yml` | manual only | `python -m src.main --recap --dry-run` (preview, never posts) |
+
+The preview workflows receive no Twitter credentials, so they cannot post. They use these repository secrets:
+
+| Secret Name | Used by |
+|-------------|---------|
+| `DISCORD_BOT_TOKEN` | both previews |
+| `GEMINI_API_KEY` | both previews |
+| `ODDS_API_KEY` | recap preview (optional) |
+
+### API keys for running the poster yourself
 
 #### Twitter API
 1. Go to [Twitter Developer Portal](https://developer.twitter.com/en/portal/dashboard)
@@ -36,39 +52,10 @@ Automatically posts sports betting picks from Discord to Twitter with AI-generat
 2. Create an API key
 3. Free tier includes 60 requests/minute
 
-### 2. Fork This Repository
-
-Click the "Fork" button at the top of this repo.
-
-### 3. Add Secrets to GitHub
-
-1. Go to your forked repo's Settings
-2. Navigate to "Secrets and variables" > "Actions"
-3. Add these secrets:
-
-| Secret Name | Description |
-|-------------|-------------|
-| `TWITTER_API_KEY` | Twitter API Key |
-| `TWITTER_API_SECRET` | Twitter API Secret |
-| `TWITTER_ACCESS_TOKEN` | Twitter Access Token |
-| `TWITTER_ACCESS_TOKEN_SECRET` | Twitter Access Token Secret |
-| `DISCORD_BOT_TOKEN` | Discord Bot Token |
-| `GEMINI_API_KEY` | Google Gemini API Key |
-
-### 4. Enable GitHub Actions
-
-1. Go to the "Actions" tab in your repo
-2. Click "I understand my workflows, go ahead and enable them"
-
-That's it! The bot will now run automatically at:
-- **9:00 AM EST** - 1-2 posts
-- **12:00 PM EST** - 1-2 posts
-- **5:00 PM EST** - 1 post
-
 ## Local Development
 
 ### Prerequisites
-- Python 3.9+
+- Python 3.11+ (CI uses 3.11)
 - pip
 
 ### Installation
@@ -79,8 +66,8 @@ git clone https://github.com/YOUR_USERNAME/SusSweatShop-Automation.git
 cd SusSweatShop-Automation
 
 # Create virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+python -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 
 # Install dependencies
 pip install -r requirements.txt
@@ -104,24 +91,42 @@ python -m src.main --max-posts 1
 
 # Post 2 picks
 python -m src.main --max-posts 2
+
+# Daily recap / end-of-day summary (add --dry-run to preview)
+python -m src.main --recap
+python -m src.main --daily-summary
+
+# Run the unit tests
+python -m unittest discover -s tests -v
 ```
+
+Posting for real from here duplicates the Discord bot's tweets. Use `--dry-run` unless you mean to post.
 
 ## Project Structure
 
 ```
-sussweatshop-automation/
+SusSweatShop-Automation/
 ├── .github/
-│   └── workflows/
-│       └── post-tweets.yml    # GitHub Actions schedule
+│   ├── workflows/
+│   │   ├── ci.yml             # Lint, build and test both parts
+│   │   ├── post-tweets.yml    # Manual dry-run preview of pick tweets
+│   │   └── daily-recap.yml    # Manual dry-run preview of the recap
+│   └── dependabot.yml
+├── discord-bot/               # TypeScript Discord bot (see its README)
 ├── src/
 │   ├── discord_fetcher.py     # Fetches picks from Discord
 │   ├── ai_writer.py           # Generates write-ups with Gemini
 │   ├── image_fetcher.py       # Gets stock images
 │   ├── twitter_poster.py      # Posts to Twitter
+│   ├── recap_generator.py     # Daily recap
+│   ├── daily_summary.py       # End-of-day summary
+│   ├── props_fetcher.py       # Player props (The Odds API)
+│   ├── sports_results.py      # Game results
 │   └── main.py                # Orchestrates everything
 ├── config/
 │   └── settings.py            # Configuration
-├── requirements.txt           # Python dependencies
+├── tests/                     # Python unit tests
+├── requirements.txt           # Python dependencies (pinned)
 ├── .env.example              # Example environment variables
 └── README.md                 # This file
 ```
@@ -139,31 +144,22 @@ sussweatshop-automation/
 ### Change Discord Channel
 Edit `config/settings.py`:
 ```python
-DISCORD_CHANNEL_ID = 1457600194672726220  # Your channel ID
+DISCORD_CHANNEL_ID = 1458326660515627243  # Picks channel
 ```
 
 ### Modify AI Prompt
 Edit `GEMINI_PROMPT_TEMPLATE` in `config/settings.py` to change the analysis style.
-
-### Change Posting Schedule
-Edit `.github/workflows/post-tweets.yml`:
-```yaml
-schedule:
-  - cron: '0 14 * * *'  # 9 AM EST (14:00 UTC)
-  - cron: '0 17 * * *'  # 12 PM EST (17:00 UTC)
-  - cron: '0 22 * * *'  # 5 PM EST (22:00 UTC)
-```
 
 ### Add More Hashtags
 Edit `HASHTAGS` dictionary in `config/settings.py`.
 
 ## Manual Trigger
 
-You can manually run the workflow:
+You can manually run a preview:
 1. Go to Actions tab
-2. Select "Post Picks to Twitter"
+2. Select "Preview Picks Tweets (dry run)" or "Preview Daily Recap Tweet (dry run)"
 3. Click "Run workflow"
-4. Optionally set max posts and dry run mode
+4. Optionally set the number of picks to preview
 
 ## Troubleshooting
 

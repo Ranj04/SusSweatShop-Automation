@@ -11,7 +11,9 @@ A feature-rich Discord automation bot for sports betting communities. Increases 
 - **Activity Tracking** - Message counts with weekly leaderboards
 - **Gamification** - Top Contributor role awards
 - **Premium Nudges** - Non-annoying weekly premium info (max 1 per 7 days)
-- **Whop Integration** - Automatic Premium role assignment via webhooks
+- **Whop Integration** - Automatic Premium role assignment via signed webhooks
+- **Twitter Auto-Post** - Tweets picks posted in the free picks channel that include both a link and an image (this bot is the repo's only Twitter poster)
+- **Bet Logging** - `/logbet`, `/gradebet` and `/cardpost` for logging, grading and posting picks
 - **Pikkit CSV Import** - Import bets from Pikkit exports with flexible column mapping
 - **Auto Recaps** - Daily performance summaries with W-L record, ROI, and breakdowns
 - **Visibility Tiers** - Tag bets as FREE/PREMIUM/STAFF for different audiences
@@ -19,11 +21,11 @@ A feature-rich Discord automation bot for sports betting communities. Increases 
 ## Tech Stack
 
 - Node.js 20+
-- TypeScript
+- TypeScript 6
 - discord.js v14
 - SQLite (better-sqlite3)
 - node-cron for scheduling
-- Express for webhooks
+- Express 5 for webhooks
 
 ---
 
@@ -80,6 +82,8 @@ PORT=3000
 TIMEZONE=America/New_York
 ```
 
+`.env.example` lists every variable the bot reads, including the optional Twitter, Gemini and `DATABASE_PATH` settings.
+
 ### 3. Deploy Commands & Run
 
 ```bash
@@ -95,6 +99,15 @@ npm start
 # Or for development with hot reload:
 npm run dev
 ```
+
+### 4. Lint and Test
+
+```bash
+npm run lint   # ESLint (typescript-eslint)
+npm test       # node:test via tsx: helpers, CSV parser, cron, Whop webhook
+```
+
+CI (`.github/workflows/ci.yml` at the repo root) runs lint, build and tests on every push to `main`.
 
 ---
 
@@ -162,7 +175,7 @@ After the bot is running, use these slash commands to configure it:
 2. Navigate to **Developer → Webhooks**
 3. Create a new webhook:
    - **URL**: `https://your-domain.com/webhooks/whop`
-   - **Secret**: Generate one and add to `.env` as `WHOP_WEBHOOK_SECRET`
+   - **Secret**: Copy the webhook secret into `.env` (and the Railway service) as `WHOP_WEBHOOK_SECRET`. **Required**: when it is unset, the endpoint rejects every request with 503.
    - **Events**: Enable:
      - `membership.went_valid`
      - `membership.went_invalid`
@@ -172,9 +185,15 @@ After the bot is running, use these slash commands to configure it:
 
 ### How It Works
 
+- Every request is verified against the raw request body before anything else happens. The bot accepts Standard Webhooks signatures (`webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<base64>`, HMAC-SHA256 keyed with the secret as-is, timestamps within 5 minutes) and the older `whop-signature` hex HMAC of the body. Bad signatures get 401 and malformed payloads get 400.
+- The handler reads the `action` field (`membership.went_valid`, `membership.went_invalid`, `membership.cancelled`) and `data.user.discord.id`.
 - When subscription becomes active → Premium role assigned + welcome DM
 - When subscription expires/canceled → Premium role removed
 - Mapping stored in SQLite for persistence
+
+### `/linkwhop` (unfinished)
+
+`/linkwhop code:<code>` is meant to let members link their Whop subscription with a staff-issued code. The code generators (`generateLinkCode`, `createDirectLinkCode` in `src/commands/linkwhop.ts`) are never called, so no codes exist and the command currently answers every code with "Invalid or expired code". It is kept in place until the staff side is built.
 
 ---
 
@@ -331,7 +350,14 @@ discord-bot/
 │   │   ├── recap.ts              # Performance recaps
 │   │   ├── tagbet.ts             # Single bet tagging
 │   │   ├── tagbetsbulk.ts        # Bulk date tagging
-│   │   └── listbets.ts           # View bets by date
+│   │   ├── listbets.ts           # View bets by date
+│   │   ├── logbet.ts             # Log a bet
+│   │   ├── gradebet.ts           # Grade a bet
+│   │   ├── cardpost.ts           # Post today's picks card
+│   │   └── linkwhop.ts           # Whop link codes (unfinished)
+│   ├── services/
+│   │   ├── gemini.ts             # Gemini text (with fallbacks)
+│   │   └── twitter.ts            # Twitter auto-post
 │   ├── schedulers/
 │   │   ├── index.ts
 │   │   ├── prompts.ts
@@ -346,9 +372,11 @@ discord-bot/
 │       ├── logger.ts
 │       ├── helpers.ts
 │       └── csvParser.ts          # CSV parsing logic
+├── test/                     # node:test suites
 ├── data/                     # SQLite database (created at runtime)
 ├── package.json
 ├── tsconfig.json
+├── eslint.config.mjs
 ├── .env.example
 └── README.md
 ```
@@ -385,9 +413,10 @@ pm2 startup
 ### Option 2: Railway/Render
 
 1. Push to GitHub
-2. Connect to Railway/Render
-3. Set environment variables
-4. Deploy
+2. Connect to Railway/Render (this repo's `discord-bot/railway.toml` and `nixpacks.toml` build with Node 20 and run `npm start`)
+3. Set environment variables, including `WHOP_WEBHOOK_SECRET` (the Whop webhook is disabled without it)
+4. Attach a persistent volume for the SQLite database. The default path is `./data/bot.db` (`/app/data` in the container); set `DATABASE_PATH` if the volume is mounted elsewhere. Without a volume, settings, bets and subscriptions are lost on every redeploy.
+5. Deploy
 
 ### Option 3: Docker
 
@@ -453,6 +482,7 @@ Used in prompts with `{sport}` variable.
 - Use `/test feature:prompt` to test manually
 
 ### Whop webhooks failing
+- 503 means `WHOP_WEBHOOK_SECRET` is not set; 401 means the signature didn't match
 - Verify webhook secret matches
 - Ensure users have Discord linked in Whop
 - Check server is accessible (use ngrok for local testing)
