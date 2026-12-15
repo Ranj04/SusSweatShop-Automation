@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { InternalField } from '../src/database/repositories/csvMappings';
 
 const databasePath = join(tmpdir(), `sussweatshop-csv-${process.pid}.db`);
 process.env.DATABASE_PATH = databasePath;
@@ -54,7 +55,7 @@ test('rowToBet maps and normalizes a valid row', async () => {
     Result: 'won',
     Tags: 'public, nba',
   };
-  const mapping = new Map([
+  const mapping = new Map<InternalField, string>([
     ['placed_at', 'Date'],
     ['pick', 'Selection'],
     ['odds', 'Odds'],
@@ -62,7 +63,7 @@ test('rowToBet maps and normalizes a valid row', async () => {
     ['payout', 'Payout'],
     ['result', 'Result'],
     ['tags', 'Tags'],
-  ]) as any;
+  ]);
 
   const parsed = rowToBet(row, mapping, 4);
 
