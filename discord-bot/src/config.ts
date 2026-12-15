@@ -60,7 +60,7 @@ export const config = {
   } as Record<number, string>,
 
   // Database
-  dbPath: './data/bot.db',
+  dbPath: process.env.DATABASE_PATH || './data/bot.db',
 } as const;
 
 // Validate required config

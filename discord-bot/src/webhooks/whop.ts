@@ -1,6 +1,6 @@
 import express, { Request, Response, Router } from 'express';
 import crypto from 'crypto';
-import { Client, GuildMember } from 'discord.js';
+import { Client } from 'discord.js';
 import { config } from '../config';
 import { settingsRepo } from '../database/repositories/settings';
 import { subscriptionsRepo } from '../database/repositories/subscriptions';
@@ -42,7 +42,9 @@ export function setDiscordClient(client: Client): void {
   discordClient = client;
 }
 
-export function createWhopRouter(): Router {
+export function createWhopRouter(
+  getSecret: () => string = () => config.whop.webhookSecret
+): Router {
   const router = Router();
 
   // GET handler for Whop webhook verification
@@ -54,16 +56,35 @@ export function createWhopRouter(): Router {
     });
   });
 
-  router.post('/whop', express.json(), async (req: Request, res: Response) => {
+  router.post('/whop', express.raw({ type: () => true, limit: '1mb' }), async (req: Request, res: Response) => {
     try {
-      // Verify webhook signature
-      if (!verifySignature(req)) {
+      const secret = getSecret();
+      if (!secret) {
+        logger.error('Whop webhook secret not configured');
+        res.status(503).json({ error: 'Webhook not configured' });
+        return;
+      }
+
+      const rawBody = req.body;
+      if (!Buffer.isBuffer(rawBody) || !verifyWhopSignature(rawBody, req.headers, secret)) {
         logger.warn('Invalid Whop webhook signature');
         res.status(401).json({ error: 'Invalid signature' });
         return;
       }
 
-      const payload = req.body as WhopWebhookPayload;
+      let payload: unknown;
+      try {
+        payload = JSON.parse(rawBody.toString('utf8'));
+      } catch {
+        res.status(400).json({ error: 'Invalid JSON' });
+        return;
+      }
+
+      if (!isWhopWebhookPayload(payload)) {
+        res.status(400).json({ error: 'Invalid payload' });
+        return;
+      }
+
       logger.info(`Whop webhook received: ${payload.action}`, {
         userId: payload.data.user.id,
         discordId: payload.data.user.discord?.id,
@@ -82,28 +103,100 @@ export function createWhopRouter(): Router {
   return router;
 }
 
-function verifySignature(req: Request): boolean {
-  const secret = config.whop.webhookSecret;
-  if (!secret) {
-    logger.warn('Whop webhook secret not configured');
-    return true; // Skip verification in development
-  }
+function getHeader(
+  headers: Record<string, string | string[] | undefined>,
+  name: string
+): string | undefined {
+  const entry = Object.entries(headers).find(([key]) => key.toLowerCase() === name);
+  const value = entry?.[1];
+  return Array.isArray(value) ? value[0] : value;
+}
 
-  const signature = req.headers['whop-signature'] as string;
-  if (!signature) {
+function safeEqual(actual: Buffer, expected: Buffer): boolean {
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
+export function verifyWhopSignature(
+  rawBody: Buffer,
+  headers: Record<string, string | string[] | undefined>,
+  secret: string,
+  nowSeconds = Math.floor(Date.now() / 1000)
+): boolean {
+  if (!secret) {
     return false;
   }
 
-  const body = JSON.stringify(req.body);
-  const expectedSignature = crypto
-    .createHmac('sha256', secret)
-    .update(body)
-    .digest('hex');
+  const webhookId = getHeader(headers, 'webhook-id');
+  const timestampHeader = getHeader(headers, 'webhook-timestamp');
+  const standardSignature = getHeader(headers, 'webhook-signature');
 
-  return crypto.timingSafeEqual(
-    Buffer.from(signature),
-    Buffer.from(expectedSignature)
-  );
+  if (webhookId && timestampHeader && standardSignature) {
+    if (!/^-?\d+$/.test(timestampHeader)) {
+      return false;
+    }
+
+    const timestamp = Number(timestampHeader);
+    if (!Number.isSafeInteger(timestamp) || Math.abs(nowSeconds - timestamp) > 300) {
+      return false;
+    }
+
+    const signedContent = Buffer.concat([
+      Buffer.from(`${webhookId}.${timestampHeader}.`, 'utf8'),
+      rawBody,
+    ]);
+    const expected = crypto.createHmac('sha256', secret).update(signedContent).digest();
+
+    return standardSignature.split(/\s+/).some((entry) => {
+      const separator = entry.indexOf(',');
+      if (separator === -1 || entry.slice(0, separator) !== 'v1') {
+        return false;
+      }
+
+      try {
+        const actual = Buffer.from(entry.slice(separator + 1), 'base64');
+        return safeEqual(actual, expected);
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  const legacySignature = getHeader(headers, 'whop-signature')
+    ?? getHeader(headers, 'x-whop-signature');
+  if (!legacySignature) {
+    return false;
+  }
+
+  const signatureHex = legacySignature.startsWith('sha256=')
+    ? legacySignature.slice('sha256='.length)
+    : legacySignature;
+
+  if (!/^[a-fA-F0-9]+$/.test(signatureHex) || signatureHex.length % 2 !== 0) {
+    return false;
+  }
+
+  const expected = crypto.createHmac('sha256', secret).update(rawBody).digest();
+  const actual = Buffer.from(signatureHex, 'hex');
+  return safeEqual(actual, expected);
+}
+
+function isWhopWebhookPayload(payload: unknown): payload is WhopWebhookPayload {
+  if (!payload || typeof payload !== 'object') {
+    return false;
+  }
+
+  const candidate = payload as {
+    action?: unknown;
+    data?: { user?: { id?: unknown } };
+  };
+
+  return typeof candidate.action === 'string'
+    && candidate.action.trim().length > 0
+    && !!candidate.data
+    && typeof candidate.data === 'object'
+    && !!candidate.data.user
+    && typeof candidate.data.user === 'object'
+    && typeof candidate.data.user.id === 'string';
 }
 
 async function handleWebhookEvent(payload: WhopWebhookPayload): Promise<void> {
