@@ -1,4 +1,4 @@
-import { Client, Events, Message, TextChannel } from 'discord.js';
+import { Client, Events, Message } from 'discord.js';
 import { logger } from '../utils/logger';
 import { settingsRepo } from '../database/repositories/settings';
 import { activityRepo } from '../database/repositories/activity';
@@ -128,6 +128,8 @@ async function handleTwitterAutoPost(message: Message): Promise<void> {
     logger.error('Error in Twitter auto-post', error);
     try {
       await message.react('❌');
-    } catch {}
+    } catch {
+      // Reacting is best effort
+    }
   }
 }

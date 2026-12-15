@@ -6,7 +6,6 @@ import {
 import { subscriptionsRepo } from '../database/repositories/subscriptions';
 import { settingsRepo } from '../database/repositories/settings';
 import { logger } from '../utils/logger';
-import { config } from '../config';
 import { Command } from './index';
 
 // Simple in-memory store for pending link codes

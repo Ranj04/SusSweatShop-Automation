@@ -8,6 +8,7 @@ import { settingsRepo } from '../database/repositories/settings';
 import { logger } from '../utils/logger';
 import { Command } from './index';
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- only used for its type
 const CHANNEL_TYPES = ['welcome', 'introductions', 'prompts', 'polls', 'sweats', 'announcements', 'freePicks', 'premiumPicks'] as const;
 
 export const setchannelCommand: Command = {

@@ -9,6 +9,7 @@ import { logger } from '../utils/logger';
 import { Command } from './index';
 
 const SPORTS = ['NBA', 'NFL', 'MLB', 'NHL', 'NCAAB', 'NCAAF', 'SOCCER', 'UFC', 'OTHER'] as const;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- unused today, kept as the list of supported markets
 const MARKETS = ['ML', 'PROP', 'SPREAD', 'TOTAL', 'PARLAY', 'LIVE', 'OTHER'] as const;
 
 export const logbetCommand: Command = {

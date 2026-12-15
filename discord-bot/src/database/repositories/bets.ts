@@ -401,7 +401,7 @@ export const betsRepo = {
 
     const odds = settledOdds ?? bet.odds ?? 0;
     const stake = bet.stake ?? 0;
-    let profit = 0;
+    let profit: number;
 
     // Calculate profit based on American odds
     if (result === 'WIN') {

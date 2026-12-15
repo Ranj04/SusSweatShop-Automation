@@ -149,7 +149,7 @@ export async function postToTwitter(message: Message): Promise<boolean> {
     logger.info(`Processing Twitter post for message ${message.id}`);
 
     // Generate tweet content using Gemini
-    let tweetContent = await generateTweetFromSlip(message.content, link);
+    const tweetContent = await generateTweetFromSlip(message.content, link);
 
     // Format the full tweet
     const fullTweet = formatTweet(tweetContent, link, message.content);

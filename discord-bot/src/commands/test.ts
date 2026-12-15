@@ -2,8 +2,6 @@ import {
   SlashCommandBuilder,
   ChatInputCommandInteraction,
   PermissionFlagsBits,
-  TextChannel,
-  GuildMember,
 } from 'discord.js';
 import { logger } from '../utils/logger';
 import { postDailyPrompt } from '../schedulers/prompts';

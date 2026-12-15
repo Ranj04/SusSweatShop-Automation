@@ -6,12 +6,9 @@ import {
   ActionRowBuilder,
   StringSelectMenuBuilder,
   TextChannel,
-  ButtonBuilder,
-  ButtonStyle,
 } from 'discord.js';
 import { logger } from '../utils/logger';
 import { settingsRepo } from '../database/repositories/settings';
-import { config } from '../config';
 
 const SPORT_ROLES = [
   { label: 'NBA', value: 'nba', emoji: '🏀' },

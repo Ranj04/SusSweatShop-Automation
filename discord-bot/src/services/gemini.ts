@@ -177,7 +177,7 @@ Bad examples (avoid):
   }
 }
 
-function generateFallbackTweet(content: string): string {
+function generateFallbackTweet(_content: string): string {
   const openers = [
     'Like this one today.',
     'Got one I like here.',

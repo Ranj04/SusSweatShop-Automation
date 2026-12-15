@@ -1,8 +1,7 @@
-import { Client, TextChannel, EmbedBuilder, Role } from 'discord.js';
+import { Client, TextChannel, EmbedBuilder } from 'discord.js';
 import { settingsRepo } from '../database/repositories/settings';
 import { activityRepo } from '../database/repositories/activity';
 import { logger } from '../utils/logger';
-import { ordinal, getWeekNumber } from '../utils/helpers';
 import { config } from '../config';
 
 export async function postWeeklyLeaderboard(client: Client): Promise<boolean> {

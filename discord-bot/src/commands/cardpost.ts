@@ -5,11 +5,10 @@ import {
   EmbedBuilder,
   TextChannel,
 } from 'discord.js';
-import { betsRepo, BetVisibility, Bet } from '../database/repositories/bets';
+import { betsRepo, Bet } from '../database/repositories/bets';
 import { settingsRepo } from '../database/repositories/settings';
 import { logger } from '../utils/logger';
 import { getDateString } from '../utils/helpers';
-import { config } from '../config';
 import { Command } from './index';
 
 export const cardpostCommand: Command = {

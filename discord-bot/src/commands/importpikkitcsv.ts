@@ -3,7 +3,6 @@ import {
   ChatInputCommandInteraction,
   PermissionFlagsBits,
   EmbedBuilder,
-  Attachment,
 } from 'discord.js';
 import { betsRepo } from '../database/repositories/bets';
 import { processCSV } from '../utils/csvParser';
@@ -67,7 +66,7 @@ export const importpikkitcsvCommand: Command = {
       const content = await response.text();
 
       // Process CSV
-      const { bets, headers, mapping, errors, skipped } = processCSV(content);
+      const { bets, mapping, errors, skipped } = processCSV(content);
 
       if (bets.length === 0) {
         const errorMsg = errors.length > 0

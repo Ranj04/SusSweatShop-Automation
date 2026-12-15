@@ -1,4 +1,4 @@
-import { Client, TextChannel, ChannelType } from 'discord.js';
+import { Client, TextChannel } from 'discord.js';
 import { settingsRepo } from '../database/repositories/settings';
 import { logger } from '../utils/logger';
 import { getDateString, getTodaySport } from '../utils/helpers';

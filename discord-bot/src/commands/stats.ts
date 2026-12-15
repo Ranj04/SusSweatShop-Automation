@@ -2,7 +2,6 @@ import {
   SlashCommandBuilder,
   ChatInputCommandInteraction,
   EmbedBuilder,
-  PermissionFlagsBits,
 } from 'discord.js';
 import { activityRepo } from '../database/repositories/activity';
 import { betsRepo } from '../database/repositories/bets';
